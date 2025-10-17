@@ -1,3 +1,7 @@
 # Ignore large CSV files
 elasticsearch/data/*
+!elasticsearch/data/sample.txt
+logstash/data/*
+!logstash/data/sample.txt
 logs/*
+!logs/sample.txt
