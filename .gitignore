@@ -1,0 +1,4 @@
+# Ignore large CSV files
+logstash/data/
+elasticsearch/data/
+logs/

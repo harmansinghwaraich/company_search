@@ -1,0 +1,55 @@
+# Exclude VCS and editor
+.git
+.gitignore
+.vscode
+.idea
+
+# Python caches and envs
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.venv/
+venv/
+.env
+.env.*
+
+# OS cruft
+.DS_Store
+Thumbs.db
+
+# Docker temp
+Dockerfile~
+.dockerignore~
+
+# Large data and runtime artifacts
+elasticsearch/data/
+logs/
+logstash/data/
+
+# Node (if any)
+node_modules/
+
+# Elasticsearch/Lucene index blobs (very large)
+*.cfs
+*.cfe
+*.si
+*.fnm
+*.tim
+*.tip
+*.doc
+*.dvd
+*.dvm
+*.dii
+*.dim
+*.pos
+*.kdd
+*.kdi
+*.fdx
+*.fdt
+*.nvd
+*.nvm
+*.liv
+*.lock

@@ -1,0 +1,8 @@
+name: company_search_dashboeard
+services:
+  frontend:
+    build: ./frontend
+    container_name: company-search-frontend
+    ports:
+      - "8080:80"
+

@@ -1,0 +1,151 @@
+name: company_search
+services:
+  api:
+    build: .
+    env_file:
+      - .env
+    environment:
+      - APP_NAME=${APP_NAME}
+      - APP_ENV=${APP_ENV}
+      - APP_HOST=${APP_HOST}
+      - APP_PORT=${APP_PORT}
+      - LOG_LEVEL=INFO
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - ES_HOST=${ES_HOST}
+      - ES_USERNAME=${ES_USERNAME}
+      - ES_PASSWORD=${ES_PASSWORD}
+      - ES_VERIFY_SSL=${ES_VERIFY_SSL}
+      - ES_VECTOR_INDEX=${ES_VECTOR_INDEX}
+      - ES_INTELLIGENT_INDEX=${ES_INTELLIGENT_INDEX}
+      - ES_TAGS_VECTOR_INDEX=${ES_TAGS_VECTOR_INDEX}
+      - ES_TAGS_INTELLIGENT_INDEX=${ES_TAGS_INTELLIGENT_INDEX}
+      - ES_MAX_CONNECTIONS=${ES_MAX_CONNECTIONS}
+      - ES_REQUEST_TIMEOUT_SEC=${ES_REQUEST_TIMEOUT_SEC}
+      - FAILED_LOG=${FAILED_LOG}
+      - DEAD_LETTER=${DEAD_LETTER}
+    volumes:
+      - ./logstash/data/companies_sorted.csv:/app/logstash/data/companies_sorted.csv:ro
+      - ./logstash/data/custom_tags_demo.csv:/app/logstash/data/custom_tags_demo.csv:ro
+      - ./logs:/app/logs
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+      setup:
+        condition: service_completed_successfully
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/healthz || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  frontend:
+    build: ./frontend
+    container_name: company-search-frontend
+    ports:
+      - "3000:80" 
+    depends_on:
+      - api
+      
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.14.0
+    env_file:
+      - .env
+    environment:
+      - discovery.type=single-node
+      - node.name=es01
+      - cluster.name=single-node-cluster
+      - xpack.security.enabled=true
+      - xpack.security.http.ssl.enabled=false
+      - xpack.security.transport.ssl.enabled=false
+      - ELASTIC_PASSWORD=${ELASTIC_PASSWORD}
+      - ES_JAVA_OPTS=${ES_JAVA_OPTS}
+    ports:
+      - "9200:9200"
+    volumes:
+      - ./elasticsearch/data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -u elastic:$$ELASTIC_PASSWORD http://localhost:9200 >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  
+  setup:
+    build: .
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      - ES_HOST=${ES_HOST}
+      - ES_USERNAME=${ES_USERNAME}
+      - ES_PASSWORD=${ES_PASSWORD}
+      - ES_VERIFY_SSL=${ES_VERIFY_SSL}
+    entrypoint: >
+      sh -c "
+        echo 'Waiting for Elasticsearch to be ready...';
+        sleep 10;
+        echo 'Setting kibana_system password...';
+        until curl -s -X POST http://elasticsearch:9200/_security/user/kibana_system/_password -u elastic:Harman@123 -H 'Content-Type: application/json' -d '{\"password\":\"Harman@123\"}' | grep -q '^{}'; do
+          echo 'Retrying...';
+          sleep 5;
+        done;
+        echo 'Password for kibana_system set successfully.';
+        echo 'Setting up intelligent index template...';
+        python scripts/setup_intelligent_index_template.py;
+        echo 'Setting up vector index template...';
+        python scripts/setup_vector_index_template.py;
+        echo 'Setting up company tags index template...';
+        python scripts/setup_custom_tags_index_template.py;
+        echo 'Setup completed successfully.';
+      "
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.14.0
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+      setup:
+        condition: service_completed_successfully
+    env_file:
+      - .env
+    environment:
+      - SERVERNAME=kibana
+      - ELASTICSEARCH_HOSTS=${ES_HOST}
+      - ELASTICSEARCH_USERNAME=kibana_system
+      - ELASTICSEARCH_PASSWORD=${ELASTIC_PASSWORD}
+    ports:
+      - "5601:5601"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:5601/api/status | grep -q 'Kibana is now available' || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 40
+
+  logstash:
+    image: docker.elastic.co/logstash/logstash:8.14.0
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+      setup:
+        condition: service_completed_successfully
+    env_file:
+      - .env
+    environment:
+      - xpack.monitoring.enabled=false
+      - LOGSTASH_INTERNAL_USERNAME=${ES_USERNAME}
+      - LOGSTASH_INTERNAL_PASSWORD=${ES_PASSWORD}
+      - ELASTICSEARCH_HOST=elasticsearch:9200
+    ports:
+      - "5044:5044"  # beats input (example)
+    volumes:
+      - ./logstash/pipeline:/usr/share/logstash/pipeline
+      - ./logstash/data:/usr/share/logstash/data
+    restart: unless-stopped
+
+
