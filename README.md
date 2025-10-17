@@ -29,6 +29,7 @@ http://localhost:5601       -kibana    username:elastic  password:Harman@123
 http://localhost:3000       -front end
 http://localhost:8080/docs  -backend api
 
+*Note*------Initially frontend filter components may take some time to load when the cluster is started for the first time as the pipeline workers are busy with the large data ingestion,once the data ingestion is complete,you will have a smooth experience
 ---
 
 #  Company Search System (FastAPI + Elasticsearch + React)

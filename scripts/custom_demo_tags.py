@@ -39,7 +39,13 @@ df = pd.read_csv(
 df = df.fillna("")  # replace NaN with empty string
 
 # ===== Add tag_id and tagged_at =====
-df["tag_id"] = df["username"].str.strip() + "_" + df["tag_name"].str.strip() + "_" + df["company_id"].str.strip()
+df["tag_id"] = (
+    df["username"].str.lower().str.strip().str.replace(" ", "_")
+    + "_" +
+    df["tag_name"].str.lower().str.strip().str.replace(" ", "_")
+    + "_" +
+    df["company_id"].str.lower().str.strip().str.replace(" ", "_")
+)
 df["tagged_at"] = datetime.utcnow().isoformat()
 
 # ===== Convert to list of dicts =====
