@@ -1,4 +1,4 @@
 # Ignore large CSV files
-logstash/data/
-elasticsearch/data/
-logs/
+logstash/data/*
+elasticsearch/data/*
+logs/*
