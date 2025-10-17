@@ -6,9 +6,13 @@ import os
 
 # ===== CONFIG =====
 CSV_FILE = "/app/logstash/data/custom_tags_demo.csv"
-ES_HOST      = os.getenv("ES_HOST", os.getenv("ES_URL", "http://elasticsearch:9200"))
-ES_USER     = os.getenv("ES_USERNAME", os.getenv("ES_USER", "elastic"))
-ES_PASS     = os.getenv("ES_PASSWORD", os.getenv("ES_PASS", "Harman@123"))
+
+# Environment variables (fallbacks provided)
+ES_HOST = os.getenv("ES_HOST", os.getenv("ES_URL", "http://elasticsearch:9200"))
+ES_USER = os.getenv("ES_USERNAME", os.getenv("ES_USER", "elastic"))
+ES_PASS = os.getenv("ES_PASSWORD", os.getenv("ES_PASS", "Harman@123"))
+
+# Elasticsearch indices
 INDEX_INTELLIGENT = "company_tags_intelligent"
 INDEX_VECTOR = "company_tags_vector"
 
@@ -19,18 +23,34 @@ es = Elasticsearch(
     verify_certs=False
 )
 
-# ===== Read CSV and select columns =====
-df = pd.read_csv(CSV_FILE, usecols=["username", "email", "tag_name", "company_id"])
+# ===== Read CSV with defined data types =====
+df = pd.read_csv(
+    CSV_FILE,
+    usecols=["username", "email", "tag_name", "company_id"],
+    dtype={
+        "username": "string",
+        "email": "string",
+        "tag_name": "string",
+        "company_id": "string"
+    }
+)
+
+# ===== Clean and fill missing data =====
+df = df.fillna("")  # replace NaN with empty string
 
 # ===== Add tag_id and tagged_at =====
-df["tag_id"] = df["username"].astype(str) + "_" + df["tag_name"].astype(str) + "_" + df["company_id"].astype(str)
+df["tag_id"] = df["username"].str.strip() + "_" + df["tag_name"].str.strip() + "_" + df["company_id"].str.strip()
 df["tagged_at"] = datetime.utcnow().isoformat()
 
-# ===== Prepare documents =====
+# ===== Convert to list of dicts =====
 docs = df.to_dict(orient="records")
 
 # ===== Bulk index to Elasticsearch =====
 def bulk_index(docs, index_name):
+    if not docs:
+        print(f"No documents to index into {index_name}")
+        return
+
     actions = [
         {
             "_op_type": "index",
@@ -43,8 +63,8 @@ def bulk_index(docs, index_name):
     helpers.bulk(es, actions)
     print(f"Indexed {len(docs)} docs into {index_name}")
 
-# ===== Index to both indices =====
+# ===== Index into both indices =====
 bulk_index(docs, INDEX_INTELLIGENT)
 bulk_index(docs, INDEX_VECTOR)
 
-print("Done!")
+print("Done! CSV data successfully indexed to both indices.")
